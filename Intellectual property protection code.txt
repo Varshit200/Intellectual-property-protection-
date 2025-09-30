@@ -1,0 +1,74 @@
+ITP caspstone source code
+
+// SPDX-License-Identifier: MIT
+pragma solidity ^0.8.0;
+
+contract IntellectualPropertyRegistry {
+    
+    struct IntellectualProperty {
+        uint256 id;
+        string ipType; // Patent, Copyright, Trademark, etc.
+        string description;
+        address currentOwner;
+        string metadata;
+    }
+
+    struct Transfer {
+        address from;
+        address to;
+        uint256 timestamp;
+    }
+
+    uint256 private nextId;
+    mapping(uint256 => IntellectualProperty) private ipRegistry;
+    mapping(uint256 => Transfer[]) private transferHistory;
+
+    event IPRegistered(uint256 indexed id, address indexed owner, string ipType, string description);
+    event OwnershipTransferred(uint256 indexed id, address indexed from, address indexed to);
+
+    modifier onlyOwner(uint256 _id) {
+        require(msg.sender == ipRegistry[_id].currentOwner, "Not the owner");
+        _;
+    }
+
+    // Register a new IP
+    function registerIP(
+        string memory _ipType,
+        string memory _description,
+        string memory _metadata
+    ) public returns (uint256) {
+        uint256 id = nextId++;
+        ipRegistry[id] = IntellectualProperty(id, _ipType, _description, msg.sender, _metadata);
+
+        emit IPRegistered(id, msg.sender, _ipType, _description);
+        return id;
+    }
+
+    // View IP details
+    function viewIP(uint256 _id) public view returns (
+        uint256,
+        string memory,
+        string memory,
+        address,
+        string memory
+    ) {
+        IntellectualProperty memory ip = ipRegistry[_id];
+        return (ip.id, ip.ipType, ip.description, ip.currentOwner, ip.metadata);
+    }
+
+    // Transfer ownership
+    function transferOwnership(uint256 _id, address _newOwner) public onlyOwner(_id) {
+        require(_newOwner != address(0), "Invalid address");
+        address previousOwner = ipRegistry[_id].currentOwner;
+
+        ipRegistry[_id].currentOwner = _newOwner;
+        transferHistory[_id].push(Transfer(previousOwner, _newOwner, block.timestamp));
+
+        emit OwnershipTransferred(_id, previousOwner, _newOwner);
+    }
+
+    // Get ownership history
+    function getOwnershipHistory(uint256 _id) public view returns (Transfer[] memory) {
+        return transferHistory[_id];
+    }
+}
